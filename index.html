@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>壓力迷霧：塔羅壓力測試</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 引入 Inter 字體 (主要用於英文和數字，中文將使用系統字體) */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        
+        :root {
+            --color-dark-blue: #0f172a; /* Slate-900 */
+            --color-purple: #8b5cf6; /* Violet-500 */
+            --color-gold: #fde047; /* Yellow-200 */
+        }
+        
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: var(--color-dark-blue);
+            color: #e2e8f0; /* Slate-200 */
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            /* 神秘的背景漸變 */
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+        }
+
+        /* 自定義卡片樣式 */
+        .card-container {
+            perspective: 1000px;
+            cursor: pointer;
+            transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+            width: 80px; /* 基礎尺寸 */
+            height: 140px;
+            margin: 0.5rem;
+        }
+
+        .card-container:hover {
+            transform: scale(1.08) translateY(-5px);
+            box-shadow: 0 10px 20px rgba(139, 92, 246, 0.5); /* 紫色陰影 */
+        }
+
+        .card-inner {
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            position: relative;
+        }
+
+        .card-container.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            border: 2px solid var(--color-purple);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 0.5rem;
+            text-align: center;
+            overflow: hidden; 
+        }
+
+        .card-back {
+            background: linear-gradient(135deg, #1e293b, #475569);
+            transform: rotateY(0deg);
+            /* 模擬牌背圖案 - 神秘星光 */
+            background-image: radial-gradient(circle, var(--color-gold) 10%, transparent 10%), 
+                              radial-gradient(circle, var(--color-purple) 20%, transparent 20%);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+        }
+
+        .card-front {
+            background-color: #334155; /* Slate-700 */
+            transform: rotateY(180deg);
+            flex-direction: column;
+            justify-content: space-between; 
+            padding: 8px; 
+        }
+        
+        /* 抽牌頁面上的卡片圖片容器 */
+        .draw-card-image-container {
+            width: 100%;
+            height: 70%; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        
+        .card-name {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--color-gold);
+            padding-bottom: 4px;
+        }
+
+        .result-card {
+            border-left: 4px solid var(--color-purple);
+            padding: 1rem;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 1rem;
+            background-color: #1e293b;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+        
+        /* 壓力等級顏色標記 */
+        .level-嚴重 { border-left-color: #ef4444; /* Red-500 */ }
+        .level-中等 { border-left-color: #f59e0b; /* Amber-500 */ }
+        .level-輕微 { border-left-color: #22c55e; /* Green-500 */ }
+
+        .loading-dot {
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .loading-dot:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dot:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1.0); }
+        }
+
+        /* 提升抽牌佈局在移動設備上的視覺效果 */
+        #draw-screen .card-container {
+            width: 70px;
+            height: 120px;
+        }
+
+        @media (min-width: 640px) {
+            #draw-screen .card-container {
+                width: 100px;
+                height: 160px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 訊息提示容器 (Toast Message) --><div id="message-container" 
+        class="fixed bottom-5 left-1/2 transform -translate-x-1/2 p-4 rounded-lg shadow-2xl z-50 transition-all duration-300 opacity-0 text-white font-semibold text-sm">
+    </div>
+
+    <div id="app" class="w-full max-w-4xl p-4 md:p-8">
+        <!-- 應用程式主體將在這裡呈現各個畫面 --></div>
+
+    <script>
+        // --- 0. Gemini API Configuration ---
+        const apiKey = ""; // API key is provided at runtime
+        const textModel = "gemini-2.5-flash-preview-09-2025"; // 使用最新模型
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${textModel}:generateContent?key=${apiKey}`;
+
+        /**
+         * 呼叫 Gemini API 函式 (附帶指數退避重試機制)
+         * @param {object} payload - 傳送到 API 的內容
+         * @param {boolean} useSearch - 是否啟用 Google Search 工具 (接地氣)
+         * @param {string} systemInstruction - 模型行為設定
+         * @returns {Promise<{text: string, sources: Array<{uri: string, title: string}>}>}
+         */
+        async function callGeminiApi(payload, useSearch, systemInstruction) {
+            const maxRetries = 3;
+            for (let attempt = 0; attempt < maxRetries; attempt++) {
+                try {
+                    const fullPayload = {
+                        contents: payload.contents,
+                        systemInstruction: { parts: [{ text: systemInstruction }] },
+                    };
+
+                    if (useSearch) {
+                        fullPayload.tools = [{ "google_search": {} }];
+                    }
+                    
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(fullPayload)
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 429 && attempt < maxRetries - 1) {
+                            const delay = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            continue;
+                        }
+                        throw new Error(`API response status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const candidate = result.candidates?.[0];
+
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        const text = candidate.content.parts[0].text;
+                        let sources = [];
+                        const groundingMetadata = candidate.groundingMetadata;
+
+                        if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                            sources = groundingMetadata.groundingAttributions
+                                .map(attribution => ({
+                                    uri: attribution.web?.uri,
+                                    title: attribution.web?.title,
+                                }))
+                                .filter(source => source.uri && source.title);
+                        }
+
+                        return { text, sources };
+                    } else {
+                         throw new Error("Gemini API did not return text content.");
+                    }
+
+                } catch (error) {
+                    console.error("Gemini API call failed:", error);
+                    if (attempt === maxRetries - 1) {
+                        showMessage("生成內容時發生錯誤。請稍後再試。", true);
+                        throw error;
+                    }
+                }
+            }
+        }
+
+        // --- 1. 遊戲資料 (Data Model) ---
+        // 根據使用者提供的卡牌名稱和內容，建立數據模型。由於圖片連結無效，imageUrl 留空。
+        const tarotData = [
+            { zh: '高塔', en: 'The Tower', level: '嚴重', keyword: '崩潰、劇變、失控', source: '突發事件、外部衝擊，或舊有結構的崩塌。源於強烈的**失控感**和**劇變**。', solution: '接受劇變是重生的開始。專注於你能控制的小事，建立新的基礎。**不要抗拒，順勢而為**。', product_hint: '危機管理或基礎重建服務。', imageUrl: '' },
+            { zh: '惡魔', en: 'The Devil', level: '嚴重', keyword: '慾望、被困、執念', source: '慾望、物質、癮頭，或被「困住」的關係或工作。來源於外部誘惑或**內心執念**。', solution: '看清你為自己戴上的鎖鏈。確認你真正的**自由意志**，對抗上癮行為，必要時尋求專業協助。', product_hint: '數位排毒或正念冥想應用程式。', imageUrl: '' },
+            { zh: '權杖十', en: 'Ten of Wands', level: '嚴重', keyword: '負擔沉重、耗竭', source: '過度承諾、承擔過多不必要的責任。來源於**責任感過重**和**缺乏授權**。', solution: '學習放下一些不必要的責任，**授權給他人**。重新規劃優先順序，你不需要一個人扛起所有。', product_hint: '高效時間管理課程。', imageUrl: '' },
+            { zh: '寶劍三', en: 'Three of Swords', level: '嚴重', keyword: '心碎、痛苦、分離', source: '心碎、情感痛苦、關係上的**背叛或被拒絕**。來源於人際關係或情感創傷。', solution: '允許自己感受痛苦，但不要沉溺其中。專注於**自我療癒**和時間帶來的復原，勇敢面對真相。', product_hint: '情感療癒或心理諮詢服務。', imageUrl: '' },
+            { zh: '寶劍五', en: 'Five of Swords', level: '中等', keyword: '衝突、失落、內疚', source: '衝突、爭吵後的失落感，或為勝利**付出過高代價**。來源於人際衝突或內疚。', solution: '勝利不值得以關係為代價。主動**修復受損的聯繫**，放下競爭心態。學會放手，避免進一步的傷害。', product_hint: '溝通技巧訓練課程。', imageUrl: '' },
+            { zh: '聖杯五', en: 'Five of Cups', level: '中等', keyword: '悲傷、後悔、迷茫', source: '過去的失落、悲傷、或後悔。壓力源於對**已逝事物的執著**，忽視了現有的美好。', solution: '轉過身去，看看剩下的兩個聖杯（資源）。從過去中吸取教訓，將注意力轉向**眼前的機會和支持**。', product_hint: '感恩日記或正向思考訓練。', imageUrl: '' },
+            { zh: '寶劍八', en: 'Eight of Swords', level: '中等', keyword: '自我限制、無助', source: '內在的批判、恐懼、感到被困住或無助。壓力源於**內心的思維框架**。', solution: '壓力其實在你心中。試著**解開眼罩**（面對真相），向外界尋求幫助，並意識到你隨時可以離開這個「困境」。', product_hint: '線上心理諮詢或打破限制性信念工作坊。', imageUrl: '' },
+            { zh: '隱士', en: 'The Hermit', level: '輕微', keyword: '內省、孤立、追尋', source: '過度內省、社交隔離、工作狂傾向或缺乏連結。來源於**自願或非自願的抽離**。', solution: '內省是好事，但需要設定期限。在獨處中獲得清晰後，重新**連結社群和親友**。平衡內在與外部世界。', product_hint: '社交活動或社群參與服務。', imageUrl: '' },
+            { zh: '星星', en: 'The Star', level: '輕微', keyword: '希望、平靜、信念', source: '你的壓力雖存在，但你擁有強大的**希望**和**內在的平靜**。輕微壓力可能來自對未來的遠大理想。', solution: '請繼續**相信直覺**，專注於自我療癒。保持樂觀與信念，放鬆地讓一切自然發生，無需過度用力。', product_hint: '自我療癒或身心靈課程。', imageUrl: '' },
+            { zh: '權杖四', en: 'Four of Wands', level: '輕微', keyword: '穩定、慶祝、和諧', source: '慶祝成功、穩固基礎。壓力源於**維持現狀的努力**或**過度追求完美**。', solution: '享受當下的穩定和成果。在繼續前進之前，給自己**放個假**，與愛的人分享喜悅和成就。', product_hint: '渡假規劃或放鬆紓壓產品。', imageUrl: '' },
+            { zh: '金幣八', en: 'Eight of Pentacles', level: '輕微', keyword: '專注工作、技藝', source: '專注於工作、學徒精神、對細節的專注。壓力源於對**卓越的追求**或**日常工作負擔**。', solution: '你的壓力源於對技藝的執著。確保你為這份努力設定了**健康界線**，不要犧牲休息時間。專注於過程而非結果。', product_hint: '深度睡眠輔助或工作站升級產品。', imageUrl: '' },
+            { zh: '聖杯二', en: 'Two of Cups', level: '輕微', keyword: '關係、夥伴、互助', source: '和諧的關係、夥伴關係、互助。壓力源於**維護關係的和諧**或**潛在的依賴**。', solution: '你的支持系統很強大。利用這個機會與夥伴進行**真誠的溝通**，共同分擔責任。慶祝連結的力量。', product_hint: '伴侶或團隊溝通工具。', imageUrl: '' }
+        ];
+
+        let gameState = 'home';
+        let selectedCard = null;
+        const appElement = document.getElementById('app');
+
+        // --- 2. 應用程式流程 (State Management & Transitions) ---
+
+        /**
+         * 顯示螢幕訊息通知 (Toast Message)
+         * @param {string} text - 顯示的文字內容
+         * @param {boolean} isError - 是否為錯誤或警告訊息 (紅色背景)
+         */
+        function showMessage(text, isError = false) {
+            const messageContainer = document.getElementById('message-container');
+            if (!messageContainer) return;
+
+            messageContainer.textContent = text;
+            // 設置樣式
+            messageContainer.className = `fixed bottom-5 left-1/2 transform -translate-x-1/2 p-4 rounded-lg shadow-2xl z-50 transition-all duration-300 ${
+                isError ? 'bg-red-700' : 'bg-violet-600'
+            } text-white font-semibold text-sm`;
+            
+            // 顯示訊息
+            setTimeout(() => {
+                messageContainer.classList.remove('opacity-0');
+            }, 10);
+
+            // 隱藏訊息
+            setTimeout(() => {
+                messageContainer.classList.add('opacity-0');
+            }, 4000);
+        }
+
+        /** * 渲染當前狀態對應的畫面 
+         */
+        function render() {
+            appElement.innerHTML = '';
+            switch (gameState) {
+                case 'home':
+                    renderHomeScreen();
+                    break;
+                case 'ritual':
+                    renderRitualScreen();
+                    break;
+                case 'draw':
+                    renderDrawScreen();
+                    break;
+                case 'result':
+                    renderResultScreen();
+                    break;
+            }
+        }
+
+        /**
+         * 狀態切換函數
+         * @param {string} newState - 新的狀態 (home, ritual, draw, result)
+         */
+        function goTo(newState) {
+            gameState = newState;
+            render();
+        }
+
+        /**
+         * 選擇卡片並進入結果頁面
+         * @param {number} index - 被選中的卡片在 tarotData 中的索引
+         */
+        function selectCard(index) {
+            // 步驟 1: 隱藏所有未選中的卡片
+            const cards = document.querySelectorAll('.card-container');
+            cards.forEach((card, i) => {
+                // 找到與點擊卡片對應的原始索引
+                const originalIndex = parseInt(card.getAttribute('data-original-index'));
+                if (originalIndex !== index) {
+                    card.classList.add('opacity-0', 'scale-50');
+                    card.style.transition = 'opacity 0.5s, transform 0.5s';
+                }
+            });
+
+            // 步驟 2: 翻轉被選中的卡片
+            const selectedElement = document.querySelector(`.card-container[data-original-index="${index}"]`);
+            if (selectedElement) {
+                selectedElement.classList.add('flipped');
+                selectedElement.classList.add('ring-4', 'ring-yellow-400'); // 增加高光
+            }
+
+
+            // 步驟 3: 設定結果並延遲進入結果頁面
+            selectedCard = tarotData[index];
+            
+            // 短暫音效或動畫結束後進入結果頁
+            setTimeout(() => {
+                goTo('result');
+            }, 1200); 
+        }
+
+        // --- 3. 畫面渲染函數 (View Rendering) ---
+
+        /** 1. 首頁與引導 */
+        function renderHomeScreen() {
+            appElement.innerHTML = `
+                <div class="text-center max-w-lg mx-auto py-16 animate-fadeIn">
+                    <h1 class="text-5xl md:text-6xl font-extrabold text-white mb-4 tracking-wider">
+                        壓力迷霧
+                    </h1>
+                    <p class="text-3xl font-light text-yellow-200 mb-8">
+                        透視你此刻的內在狀態。
+                    </p>
+                    <p class="text-lg mb-12 text-slate-300 leading-relaxed">
+                        世界紛擾，你是否感到重壓？閉上眼睛，在心中默想你的壓力來源，然後點擊開始，讓塔羅牌為你指引方向。
+                    </p>
+                    <button onclick="goTo('ritual')" 
+                        class="bg-violet-600 hover:bg-violet-700 text-white font-bold py-4 px-10 rounded-full text-xl transition duration-300 shadow-lg shadow-violet-500/50 transform hover:scale-105">
+                        開始抽牌
+                    </button>
+                </div>
+            `;
+        }
+
+        /** 2. 專注儀式 (聚焦問題) */
+        function renderRitualScreen() {
+            appElement.innerHTML = `
+                <div class="text-center max-w-lg mx-auto py-16 animate-fadeIn">
+                    <div class="text-yellow-200 text-6xl mb-8">
+                        <svg class="w-16 h-16 mx-auto animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                    </div>
+                    <h2 class="text-4xl font-bold text-white mb-6">
+                        步驟一：設定意圖
+                    </h2>
+                    <p class="text-xl italic text-slate-300 mb-12 leading-relaxed">
+                        請專注於你的問題：<br>
+                        「我目前最大的壓力是什麼？」<br>
+                        或「我的整體壓力狀況如何？」<br>
+                        保持呼吸平穩，準備好選擇你的牌。
+                    </p>
+                    <div id="countdown-timer" class="text-2xl font-mono text-violet-400 mb-8">
+                        5 秒倒數計時...
+                    </div>
+                    <button id="ready-button" onclick="goTo('draw')" 
+                        class="bg-violet-600 hover:bg-violet-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition duration-300 transform hover:scale-105 opacity-50 cursor-not-allowed" disabled>
+                        我已準備好
+                    </button>
+                </div>
+            `;
+
+            const timerElement = document.getElementById('countdown-timer');
+            const readyButton = document.getElementById('ready-button');
+            let countdown = 5; 
+
+            const timerInterval = setInterval(() => {
+                countdown--;
+                if (countdown >= 0) {
+                    timerElement.textContent = `${countdown} 秒倒數計時...`;
+                } else {
+                    clearInterval(timerInterval);
+                    timerElement.textContent = `請憑直覺，點擊一張牌。`;
+                    readyButton.disabled = false;
+                    readyButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                    readyButton.classList.add('shadow-lg');
+                    // 自動進入抽牌頁面，給予使用者 1 秒反應時間
+                    setTimeout(() => goTo('draw'), 1000); 
+                }
+            }, 1000);
+        }
+
+        /** 3. 線上抽牌 (核心互動) */
+        function renderDrawScreen() {
+            // 打亂卡片順序以增加隨機感 (使用原始索引來進行選牌操作)
+            const shuffledIndices = [...Array(tarotData.length).keys()].sort(() => 0.5 - Math.random());
+            
+            const cardGrid = shuffledIndices.map((originalIndex, index) => {
+                const card = tarotData[originalIndex];
+                
+                return `
+                    <div class="card-container animate-pulse-slow" onclick="selectCard(${originalIndex})" 
+                        data-original-index="${originalIndex}" style="animation-delay: ${index * 0.1}s;">
+                        <div class="card-inner">
+                            <div class="card-back">
+                                <span class="text-xs font-serif text-slate-400">壓力迷霧</span>
+                            </div>
+                            <div class="card-front">
+                                <!-- 圖片容器 - 使用問號佔位符 --><div class="draw-card-image-container">
+                                    ${getCardVisual(card, 80, 100, false)} <!-- 抽牌頁面不需顯示卡牌名稱，只顯示問號 --></div>
+                                <p class="card-name">${card.zh}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            appElement.innerHTML = `
+                <div id="draw-screen" class="text-center py-8">
+                    <h2 class="text-2xl font-semibold text-white mb-6">
+                        請憑直覺，點擊一張牌
+                    </h2>
+                    <p class="text-md text-slate-400 mb-8">
+                        它將揭示你目前的「壓力指標牌」。
+                    </p>
+                    <div class="flex flex-wrap justify-center gap-2 md:gap-4 max-w-3xl mx-auto">
+                        ${cardGrid}
+                    </div>
+                </div>
+            `;
+            
+            // 讓牌卡輕微浮動 (如果需要，可添加 CSS keyframes for floating)
+            // 這裡省略了複雜的動畫，保持簡潔
+        }
+
+        /** 4. 結果呈現與解讀頁面 (包含 Gemini API 互動) */
+        function renderResultScreen() {
+            if (!selectedCard) {
+                goTo('home');
+                return;
+            }
+
+            // 壓力等級的簡短說明
+            const levelDescription = {
+                '嚴重': `你正承受著超出負荷的重擔，幾乎喘不過氣。請立即尋求緩解。`,
+                '中等': `你的內在存在著需要解決的衝突或限制，情況需要積極應對。`,
+                '輕微': `壓力來自於日常的努力或理想的追求，處於可控範圍，但需注意平衡。`
+            };
+            
+            appElement.innerHTML = `
+                <div class="max-w-xl mx-auto py-8 animate-fadeIn">
+                    <div class="text-center mb-10">
+                        <h2 class="text-3xl md:text-4xl font-bold text-yellow-200 mb-2">
+                            結果揭示
+                        </h2>
+                        <h1 class="text-5xl font-extrabold text-white">
+                            你抽到了：${selectedCard.zh}
+                        </h1>
+                        <p class="text-xl text-slate-400">${selectedCard.en}</p>
+                    </div>
+
+                    <!-- 卡片大圖 (問號佔位符) --><div class="w-full h-64 mb-10 rounded-xl flex items-center justify-center border-4 border-violet-500 shadow-xl overflow-hidden">
+                         ${getCardVisual(selectedCard, 400, 256, true)} <!-- 結果頁面顯示大問號 --></div>
+
+                    <!-- 核心解讀區塊 --><div class="space-y-6">
+                        <!-- 壓力等級 --><div class="result-card level-${selectedCard.level}">
+                            <h3 class="flex items-center text-xl font-bold mb-2 text-white">
+                                🚨 壓力等級：<span class="ml-2 px-3 py-1 rounded-full text-sm font-semibold 
+                                ${selectedCard.level === '嚴重' ? 'bg-red-600' : selectedCard.level === '中等' ? 'bg-amber-600' : 'bg-green-600'}">
+                                ${selectedCard.level}壓力
+                                </span>
+                            </h3>
+                            <p class="text-md text-slate-300">
+                                ${levelDescription[selectedCard.level]}
+                            </p>
+                        </div>
+                        
+                        <!-- 壓力來源 --><div class="result-card">
+                            <h3 class="flex items-center text-xl font-bold mb-2 text-white">
+                                🔍 壓力來源
+                            </h3>
+                            <p class="text-md text-slate-300">
+                                ${selectedCard.source}
+                            </p>
+                        </div>
+
+                        <!-- 緩解建議 (包含 AI 肯定句) --><div class="result-card">
+                            <h3 class="flex items-center text-xl font-bold mb-2 text-white">
+                                ✨ 緩解建議
+                            </h3>
+                            <p class="text-md text-slate-300 mb-4">
+                                ${selectedCard.solution}
+                            </p>
+                            <!-- AI 肯定句生成器 --><button onclick="generateMantra('${selectedCard.solution}')" id="mantra-button"
+                                class="mt-4 flex items-center justify-center space-x-2 bg-yellow-600 hover:bg-yellow-700 text-slate-900 font-bold py-2 px-4 rounded-lg text-sm transition duration-300 w-full transform hover:scale-[1.01]">
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 12l-5 5h10l-5-5zM10 3a7 7 0 100 14A7 7 0 0010 3zm0 2a5 5 0 110 10A5 5 0 0110 5z"></path></svg>
+                                <span>生成專屬療癒肯定句</span>
+                            </button>
+                            <div id="mantra-output" class="mt-3 p-3 bg-slate-900 rounded-md text-center text-yellow-300 text-base italic hidden"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 深度個人化分析 (Gemini API Feature 1) --><div class="mt-8 p-6 bg-slate-800 rounded-xl border border-violet-700 shadow-xl">
+                        <h3 class="text-xl font-bold text-yellow-200 mb-4 flex items-center">
+                            ✨ 深度個人化解析
+                        </h3>
+                        <p class="text-sm text-slate-400 mb-3">
+                            輸入你當前最困擾的具體情況（例如：工作與家庭的平衡、財務壓力、人際衝突），讓 AI 教練結合你的塔羅牌結果提供更精確的行動方案。
+                        </p>
+                        <textarea id="user-situation-input" 
+                            class="w-full h-24 p-3 rounded-md bg-slate-700 text-white border border-violet-500 focus:ring-violet-500 focus:border-violet-500" 
+                            placeholder="輸入你的具體情況...（例如：我最近因為升職而感到壓力很大，因為我必須管理一個新團隊。）"></textarea>
+                        
+                        <button onclick="generateDetailedAnalysis('${selectedCard.zh}', '${selectedCard.keyword}', '${selectedCard.source}', '${selectedCard.solution}')" 
+                            id="analysis-button"
+                            class="mt-3 w-full bg-violet-600 hover:bg-violet-700 text-white font-bold py-3 rounded-lg transition duration-300 transform hover:scale-[1.01]">
+                            啟動 AI 教練分析
+                        </button>
+                        
+                        <div id="analysis-output" class="mt-5 p-4 bg-slate-900 rounded-md border border-slate-700 hidden">
+                            <h4 class="text-lg font-semibold text-violet-400 mb-2">AI 教練的建議：</h4>
+                            <div id="analysis-content"></div>
+                            <!-- 引用來源將會被 JS 插入這裡 -->
+                        </div> 
+                    </div> 
+                    
+                    <!-- 新增：下一步行動：產品連結 --><div class="mt-8 p-6 bg-slate-800 rounded-xl border border-yellow-500 shadow-xl">
+                        <h3 class="text-xl font-bold text-yellow-200 mb-4 flex items-center">
+                            🎁 下一步行動：解除壓力迷霧
+                        </h3>
+                        <p class="text-sm text-slate-400 mb-3">
+                            根據您的壓力指標牌，我們建議您可以進一步考慮：
+                        </p>
+                        <!-- 使用 VIVISPA 連結 (保持最新) -->
+                        <a href="https://www.vivispa.com.tw/tw/spa/58" target="_blank" 
+                            class="w-full inline-flex items-center justify-center space-x-2 bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-bold py-3 px-4 rounded-lg text-lg transition duration-300 transform hover:scale-[1.01] shadow-md">
+                            <span>探索 VIVISPA 推薦：解除壓力迷霧</span>
+                        </a>
+                        <p class="text-xs text-slate-500 mt-2">
+                            （此為與您的牌卡建議相關的產品或服務提示：${selectedCard.product_hint}）
+                        </p>
+                    </div>
+                    
+                    <button onclick="goTo('home')" 
+                        class="mt-10 w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-lg transition duration-300 transform hover:scale-105">
+                        回到首頁，重新抽牌
+                    </button>
+                </div>
+            `;
+        }
+
+        /**
+         * 根據需求生成 Placehold.co 圖片 URL
+         * @param {number} width - 寬度
+         * @param {number} height - 高度
+         * @param {string} text - 顯示的文字內容
+         * @param {string} bgColor - 背景顏色 (Hex code without #)
+         * @param {string} textColor - 文字顏色 (Hex code without #)
+         * @returns {string} - Placehold.co URL
+         */
+        function getPlaceholderUrl(width, height, text, bgColor = '0f172a', textColor = 'fde047') {
+            return `https://placehold.co/${width}x${height}/${bgColor}/${textColor}?text=${encodeURIComponent(text)}`;
+        }
+
+        /**
+         * 取得卡片的視覺化 HTML (使用 placeholder)
+         * @param {object} card - 卡片資料物件
+         * @param {number} width - 寬度 (用於大圖)
+         * @param {number} height - 高度 (用於大圖)
+         * @param {boolean} isLarge - 是否為結果頁面的大圖
+         * @returns {string} - HTML Image Tag
+         */
+        function getCardVisual(card, width, height, isLarge) {
+            let text;
+            let finalWidth = isLarge ? width : 80; // 抽牌頁面固定寬度
+            let finalHeight = isLarge ? height : 100; // 抽牌頁面固定高度
+            
+            // 抽牌頁面和結果頁面都使用三個問號 (???) 佔位符
+            text = '???'; 
+            
+            const url = getPlaceholderUrl(finalWidth, finalHeight, text, '0f172a', 'fde047');
+            
+            // 由於卡牌圖片缺失，我們始終顯示佔位符。
+            // 加入 onerror 處理圖片載入失敗的情況
+            return `<img src="${url}" alt="${card.zh} 卡片圖像佔位符" class="w-full h-full object-cover rounded-lg" onerror="this.onerror=null;this.src='${getPlaceholderUrl(finalWidth, finalHeight, '載入失敗', '64748b', 'ffffff')}';">`;
+        }
+
+        /**
+         * 生成療癒肯定句 (Mantra)
+         * @param {string} solution - 卡牌的緩解建議
+         */
+        async function generateMantra(solution) {
+            const outputElement = document.getElementById('mantra-output');
+            const button = document.getElementById('mantra-button');
+            if (!outputElement || !button) return;
+
+            // 鎖定按鈕，顯示載入中
+            button.disabled = true;
+            button.innerHTML = `<span class="flex items-center space-x-2"><span class="loading-dot w-2 h-2 bg-yellow-300 rounded-full"></span><span class="loading-dot w-2 h-2 bg-yellow-300 rounded-full"></span><span class="loading-dot w-2 h-2 bg-yellow-300 rounded-full"></span> 正在生成...</span>`;
+            outputElement.classList.add('hidden');
+            outputElement.innerHTML = '';
+            
+            const userQuery = `根據這條建議：「${solution}」，為我創作一句簡短、積極、有力的中文肯定句（Mantra）。這句話要能鼓舞人心，幫助緩解壓力，長度不超過 20 個字。請只輸出這句肯定句，不要包含任何解釋或引言。`;
+            const systemPrompt = "你是一位溫暖且專業的心理導師，擅長用簡單、正向的詞語創造具有療癒力量的肯定句。你的回應必須非常簡潔且聚焦於核心肯定句。";
+
+            try {
+                const response = await callGeminiApi({ contents: [{ parts: [{ text: userQuery }] }] }, false, systemPrompt);
+                
+                outputElement.textContent = `「${response.text.trim().replace(/[\「\」]/g, '')}」`;
+                outputElement.classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('Mantra generation failed:', error);
+                outputElement.textContent = '肯定句生成失敗，請檢查網路連接。';
+                outputElement.classList.remove('hidden');
+            } finally {
+                // 解鎖按鈕
+                button.disabled = false;
+                button.innerHTML = `<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M10 12l-5 5h10l-5-5zM10 3a7 7 0 100 14A7 7 0 0010 3zm0 2a5 5 0 110 10A5 5 0 0110 5z"></path></svg><span>生成專屬療癒肯定句</span>`;
+            }
+        }
+
+        /**
+         * 生成深度個人化分析 (Analysis)
+         * @param {string} cardZh - 卡牌中文名
+         * @param {string} keyword - 關鍵字
+         * @param {string} source - 壓力來源
+         * @param {string} solution - 緩解建議
+         */
+        async function generateDetailedAnalysis(cardZh, keyword, source, solution) {
+            const inputElement = document.getElementById('user-situation-input');
+            const outputElement = document.getElementById('analysis-output');
+            const button = document.getElementById('analysis-button');
+            const situation = inputElement.value.trim();
+
+            if (!situation) {
+                showMessage("請先輸入你的具體情況才能進行個人化分析。", true);
+                return;
+            }
+            if (!outputElement || !button) return;
+
+            // 鎖定按鈕，顯示載入中
+            button.disabled = true;
+            button.innerHTML = `<span class="flex items-center space-x-2"><span class="loading-dot w-2 h-2 bg-white rounded-full"></span><span class="loading-dot w-2 h-2 bg-white rounded-full"></span><span class="loading-dot w-2 h-2 bg-white rounded-full"></span> 正在分析中...</span>`;
+            outputElement.classList.add('hidden');
+            outputElement.innerHTML = `<h4 class="text-lg font-semibold text-violet-400 mb-2">AI 教練的建議：</h4><div id="analysis-content"></div>`;
+            const contentDiv = document.getElementById('analysis-content');
+            
+            const userQuery = `我的壓力牌是「${cardZh}」，關鍵字是「${keyword}」，建議是「${solution}」。
+            我目前的具體情況是：「${situation}」。
+            請根據我的塔羅結果和具體情況，提供一份結構化的行動指南。`;
+            
+            const systemPrompt = `你是一位專業的心理塔羅 AI 教練，請結合用戶提供的塔羅牌解讀（包括卡名、關鍵字和建議）以及他們當前的具體情況，提供一個富有同理心且具備實際操作性的行動方案。
+            你的輸出必須包含以下三個段落（使用 Markdown 格式，但不要包含標題）：
+            1. **診斷總結**：簡要概述用戶的塔羅牌結果如何反映他們當前的具體情況。
+            2. **具體行動步驟**：根據卡牌的緩解建議，為用戶的具體情況提供 3 個明確、可執行的行動步驟（使用編號清單）。
+            3. **長期視野**：給予一句鼓舞人心且與主題相關的結語。
+            請使用繁體中文。`;
+
+            try {
+                const response = await callGeminiApi({ contents: [{ parts: [{ text: userQuery }] }] }, true, systemPrompt);
+                
+                // 將 Markdown 轉換為 HTML (簡單的 <p> 和 <ul> 處理)
+                const htmlContent = response.text
+                    .split('\n')
+                    .map(line => {
+                        if (line.trim().match(/^\d+\.\s/)) { // 處理編號清單
+                            return `<li>${line.trim().substring(2).trim()}</li>`;
+                        }
+                        if (line.trim().startsWith('* ')) { // 處理無序清單 (如果模型使用了)
+                            return `<li>${line.trim().substring(2).trim()}</li>`;
+                        }
+                        // 將連續的換行符號合併成一個段落
+                        if (line.trim() === '') {
+                             return ''; 
+                        }
+                        return `<p class="mb-2 text-slate-300">${line.trim()}</p>`;
+                    })
+                    .filter(line => line !== '')
+                    .join('');
+
+                // 修正編號清單的 HTML 結構
+                let finalHtml = htmlContent.replace(/<\/p><li>/g, '</li><li>')
+                                            .replace(/<\/ul><li>/g, '</ul><ul><li>');
+
+                // 確保清單被 <ul> 包裹
+                finalHtml = finalHtml.replace(/<li>(.+?)<\/li>/g, '<ul class="list-decimal list-inside ml-4 text-slate-300"><li>$1</li></ul>');
+                finalHtml = finalHtml.replace(/<\/ul><ul class="list-decimal list-inside ml-4 text-slate-300">/g, ''); // 合併相鄰的 ul 標籤
+
+                contentDiv.innerHTML = finalHtml;
+                outputElement.classList.remove('hidden');
+
+                // 顯示引用來源
+                if (response.sources && response.sources.length > 0) {
+                    const sourcesHtml = `
+                        <p class="text-xs text-slate-500 mt-4 border-t border-slate-700 pt-2">
+                            *分析部分內容由 Google 搜尋資料接地氣
+                        </p>
+                    `;
+                    contentDiv.insertAdjacentHTML('beforeend', sourcesHtml);
+                }
+                
+            } catch (error) {
+                console.error('Analysis generation failed:', error);
+                contentDiv.innerHTML = '<p class="text-red-400">無法獲取深度分析。請確認您的輸入並再試一次。</p>';
+                outputElement.classList.remove('hidden');
+            } finally {
+                // 解鎖按鈕
+                button.disabled = false;
+                button.innerHTML = `啟動 AI 教練分析`;
+            }
+        }
+        
+        // --- 5. 初始化 ---
+        window.onload = function() {
+            // 首次渲染
+            render();
+        };
+
+    </script>
+</body>
+</html>
