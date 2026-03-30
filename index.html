@@ -7,7 +7,6 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
-        
         :root {
             --color-dark-blue: #0f172a;
             --color-purple: #8b5cf6;
@@ -26,6 +25,7 @@
             background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
         }
 
+        /* 牌背與基礎容器設定 [cite: 6-14] */
         .card-container {
             perspective: 1000px;
             cursor: pointer;
@@ -47,37 +47,20 @@
             position: relative;
         }
 
-        .card-container.flipped .card-inner {
-            transform: rotateY(180deg);
-        }
-
-        .card-front, .card-back {
+        .card-back {
             position: absolute;
             width: 100%;
             height: 100%;
             backface-visibility: hidden;
             border-radius: 12px;
             border: 2px solid var(--color-purple);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-        }
-
-        .card-back {
             background: linear-gradient(135deg, #1e293b, #475569);
             background-image: radial-gradient(circle, var(--color-gold) 10%, transparent 10%), 
                               radial-gradient(circle, var(--color-purple) 20%, transparent 20%);
             background-size: 20px 20px;
         }
 
-        .card-front {
-            background-color: #334155;
-            transform: rotateY(180deg);
-            flex-direction: column;
-            padding: 8px;
-        }
-
+        /* 結果面板樣式 [cite: 16, 17] */
         .result-panel {
             background: rgba(30, 41, 59, 0.7);
             border: 1px solid rgba(253, 224, 71, 0.3);
@@ -85,6 +68,7 @@
             position: relative;
         }
 
+        /* 壓力等級標籤 [cite: 18-25] */
         .level-badge {
             padding: 2px 12px;
             border-radius: 999px;
@@ -96,10 +80,8 @@
 
         .level-嚴重 { border-left: 4px solid #ef4444; }
         .bg-level-嚴重 { background-color: #ef4444; color: white; }
-        
         .level-中等 { border-left: 4px solid #f59e0b; }
         .bg-level-中等 { background-color: #f59e0b; color: white; }
-        
         .level-輕微 { border-left: 4px solid #22c55e; }
         .bg-level-輕微 { background-color: #22c55e; color: white; }
 
@@ -111,23 +93,23 @@
     </style>
 </head>
 <body>
-    <div id="message-container" class="fixed bottom-5 left-1/2 transform -translate-x-1/2 p-4 rounded-lg shadow-2xl z-50 transition-all duration-300 opacity-0 text-white font-semibold text-sm"></div>
     <div id="app" class="w-full max-w-5xl p-4"></div>
 
     <script>
+        // 塔羅牌資料集 [cite: 29-32]
         const tarotData = [
-            { zh: '高塔', en: 'The Tower', level: '嚴重', keyword: '崩潰、劇變', source: '突發事件、外部衝擊，或舊有結構的崩塌。源於強烈的失控感和劇變。', solution: '接受劇變是重生的開始。專注於你能控制的小事，建立新的基礎。不要抗拒，順勢而為。', healing_hint: '深層能量重組，透過專業引導釋放壓抑' },
-            { zh: '惡魔', en: 'The Devil', level: '嚴重', keyword: '執念、被困', source: '慾望、物質、癮頭，或被「困住」的關係或工作。來源於外部誘惑或內心執念。', solution: '看清你為自己戴上的鎖鏈。確認你真正的自由意志，對抗上癮行為，必要時尋求專業協助。', healing_hint: '心靈自由冥想，斷開負面連結的排毒SPA' },
-            { zh: '權杖十', en: 'Ten of Wands', level: '嚴重', keyword: '負擔耗竭', source: '過度承諾、承擔過多不必要的責任。來源於責任感過重和缺乏授權。', solution: '學習放下一些不必要的責任，授權給他人。重新規劃優先順序，你不需要一個人扛起所有。', healing_hint: '全身舒壓釋放，卸下肩頸承載的過重壓力' },
-            { zh: '寶劍三', en: 'Three of Swords', level: '嚴重', keyword: '心碎、痛苦', source: '心碎、情感痛苦、關係上的背叛或被拒絕。來源於人際關係或情感創傷。', solution: '允許自己感受痛苦，但不要沉溺其中。專注於自我療癒和時間帶來的復原，勇敢面對真相。', healing_hint: '心輪深度修復，用溫柔香氛撫平情感創傷' },
-            { zh: '寶劍五', en: 'Five of Swords', level: '中等', keyword: '衝突、內疚', source: '衝突、爭吵後的失落感，或為勝利付出過高代價。來源於人際衝突或內疚。', solution: '勝利不值得以關係為代價。主動修復受損的聯繫，放下競爭心態。學會放手，避免進一步的傷害。', healing_hint: '和諧能量淨化，平息混亂情緒並找回平靜' },
-            { zh: '聖杯五', en: 'Five of Cups', level: '中等', keyword: '悲傷、後悔', source: '過去的失落、悲傷、或後悔。壓力源於對已逝事物的執著，忽視了現有的美好。', solution: '轉過身去，看看剩下的兩個聖杯（資源）。從過去中吸取教訓，將注意力轉向眼前的機會 and 支持。', healing_hint: '煥新感官護理，讓心境從失落轉向喜悅' },
-            { zh: '寶劍八', en: 'Eight of Swords', level: '中等', keyword: '自我限制', source: '內在的批判、恐懼、感到被困住或無助。壓力源於內心的思維框架。', solution: '壓力其實在你心中。試著解開眼罩（面對真相），向外界尋求幫助，並意識到你隨時可以離開這個「困境」。', healing_hint: '輕盈自由療程，打破僵化思維讓身心舒展' },
-            { zh: '隱士', en: 'The Hermit', level: '輕微', keyword: '內省、孤立', source: '過度內省、社交隔離、工作狂傾向或缺乏連結。來源於自願或非自願的抽離。', solution: '內省是好事，但需要設定期限。在獨處中獲得清晰後，重新連結社群和親友。平衡內在與外部世界。', healing_hint: '靜謐深度休憩，在安靜中與內在真我對話' },
-            { zh: '星星', en: 'The Star', level: '輕微', keyword: '希望、平靜', source: '你的壓力雖存在，但你擁有強大的希望和內在的平靜。輕微壓力可能來自對未來的遠大理想。', solution: '請繼續相信直覺，專注於自我療癒。保持樂觀與信念，放鬆地讓一切自然發生，無需過度用力。', healing_hint: '璀璨星辰護理，提升身心頻率並綻放自信' },
-            { zh: '權杖四', en: 'Four of Wands', level: '輕微', keyword: '穩定、慶祝', source: '慶祝成功、穩固基礎。壓力源於維持現狀的努力或過度追求完美。', solution: '享受當下的穩定和成果。在繼續前進之前，給自己放個假，與愛的人分享喜悅和成就。', healing_hint: '圓滿慶典時光，犒賞努力後的自己徹底放鬆' },
-            { zh: '金幣八', en: 'Eight of Pentacles', level: '輕微', keyword: '專注工作', source: '專注於工作、學徒精神、對細節的專注。壓力源於對卓越的追求或日常工作負擔。', solution: '你的壓力源於對技藝的執著。確保你為這份努力設定了健康界線，不要犧牲休息時間。專注於過程而非結果。', healing_hint: '肌膚潤澤修復，專注於細膩的手感與感官享受' },
-            { zh: '聖杯二', en: 'Two of Cups', level: '輕微', keyword: '關係、互助', source: '和諧的關係、夥伴關係、互助。壓力源於維護關係的和諧或潛在的依賴。', solution: '你的支持系統很強大。利用這個機會與夥伴進行真誠的溝通，共同分擔責任。慶祝連結的力量。', healing_hint: '雙重和諧療癒，與夥伴共享放鬆平衡時光' }
+            { zh: '高塔', en: 'The Tower', level: '嚴重', keyword: '崩潰、劇變', img: '高塔.jpg', source: '突發事件、外部衝擊，或舊有結構的崩塌。源於強烈的失控感和劇變。', solution: '接受劇變是重生的開始。專注於你能控制的小事，建立新的基礎。不要抗拒，順勢而為。', healing_hint: '深層能量重組，透過專業引導釋放壓抑' },
+            { zh: '惡魔', en: 'The Devil', level: '嚴重', keyword: '執念、被困', img: '惡魔.jpg', source: '慾望、物質、癮頭，或被「困住」的關係或工作。來源於外部誘惑或內心執念。', solution: '看清你為自己戴上的鎖鏈。確認你真正的自由意志，對抗上癮行為，必要時尋求專業協助。', healing_hint: '心靈自由冥想，斷開負面連結的排毒SPA' },
+            { zh: '權杖十', en: 'Ten of Wands', level: '嚴重', keyword: '負擔耗竭', img: '權杖十.jpg', source: '過度承諾、承擔過多不必要的責任。來源於責任感過重和缺乏授權。', solution: '學習放下一些不必要的責任，授權給他人。重新規劃優先順序，你不需要一個人扛起所有。', healing_hint: '全身舒壓釋放，卸下肩頸承載的過重壓力' },
+            { zh: '寶劍三', en: 'Three of Swords', level: '嚴重', keyword: '心碎、痛苦', img: '寶劍三.jpg', source: '心碎、情感痛苦、關係上的背叛或被拒絕。來源於人際關係或情感創傷。', solution: '允許自己感受痛苦，但不要沉溺其中。專注於自我療癒和時間帶來的復原，勇敢面對真相。', healing_hint: '心輪深度修復，用溫柔香氛撫平情感創傷' },
+            { zh: '寶劍五', en: 'Five of Swords', level: '中等', keyword: '衝突、內疚', img: '寶劍五.jpg', source: '衝突、爭吵後的失落感，或為勝利付出過高代價。來源於人際衝突或內疚。', solution: '勝利不值得以關係為代價。主動修復受損的聯繫，放下競爭心態。學會放手，避免進一步的傷害。', healing_hint: '和諧能量淨化，平息混亂情緒並找回平靜' },
+            { zh: '聖杯五', en: 'Five of Cups', level: '中等', keyword: '悲傷、後悔', img: '聖杯五.jpg', source: '過去的失落、悲傷、或後悔。壓力源於對已逝事物的執著，忽視了現有的美好。', solution: '轉過身去，看看剩下的兩個聖杯（資源）。從過去中吸取教訓，將注意力轉向眼前的機會 and 支持。', healing_hint: '煥新感官護理，讓心境從失落轉向喜悅' },
+            { zh: '寶劍八', en: 'Eight of Swords', level: '中等', keyword: '自我限制', img: '寶劍八.jpg', source: '內在的批判、恐懼、感到被困住或無助。壓力源於內心的思維框架。', solution: '壓力其實在你心中。試著解開眼罩（面對真相），向外界尋求幫助，並意識到你隨時可以離開這個「困境」。', healing_hint: '輕盈自由療程，打破僵化思維讓身心舒展' },
+            { zh: '隱士', en: 'The Hermit', level: '輕微', keyword: '內省、孤立', img: '隱士.jpg', source: '過度內省、社交隔離、工作狂傾向或缺乏連結。來源於自願或非自願的抽離。', solution: '內省是好事，但需要設定期限。在獨處中獲得清晰後，重新連結社群和親友。平衡內在與外部世界。', healing_hint: '靜謐深度休憩，在安靜中與內在真我對話' },
+            { zh: '星星', en: 'The Star', level: '輕微', keyword: '希望、平靜', img: '星星.jpg', source: '你的壓力雖存在，但你擁有強大的希望和內在的平靜。輕微壓力可能來自對未來的遠大理想。', solution: '請繼續相信直覺，專注於自我療癒。保持樂觀與信念，放鬆地讓一切自然發生，無需過度用力。', healing_hint: '璀璨星辰護理，提升身心頻率並綻放自信' },
+            { zh: '權杖四', en: 'Four of Wands', level: '輕微', keyword: '穩定、慶祝', img: '權杖四.jpg', source: '慶祝成功、穩固基礎。壓力源於維持現狀的努力或過度追求完美。', solution: '享受當下的穩定和成果。在繼續前進之前，給自己放個假，與愛的人分享喜悅和成就。', healing_hint: '圓滿慶典時光，犒賞努力後的自己徹底放鬆' },
+            { zh: '金幣八', en: 'Eight of Pentacles', level: '輕微', keyword: '專注工作', img: '金幣八.jpg', source: '專注於工作、學徒精神、對細節的專注。壓力源於對卓越的追求或日常工作負擔。', solution: '你的壓力源於對技藝的執著。確保你為這份努力設定了健康界線，不要犧牲休息時間。專注於過程而非結果。', healing_hint: '肌膚潤澤修復，專注於細膩的手感與感官享受' },
+            { zh: '聖杯二', en: 'Two of Cups', level: '輕微', keyword: '關係、互助', img: '聖杯二.jpg', source: '和諧的關係、夥伴關係、互助。壓力源於維護關係的和諧或潛在的依賴。', solution: '你的支持系統很強大。利用這個機會與夥伴進行真誠的溝通，共同分擔責任。慶祝連結的力量。', healing_hint: '雙重和諧療癒，與夥伴共享放鬆平衡時光' }
         ];
 
         let gameState = 'home';
@@ -146,13 +128,14 @@
                 <div class="text-center py-20 animate-fadeIn">
                     <h1 class="text-6xl font-black text-white mb-6">壓力迷霧</h1>
                     <p class="text-2xl text-yellow-200 mb-10">透視你此刻的內在狀態</p>
-                    <button onclick="gameState='draw';render();" class="bg-violet-600 hover:bg-violet-700 text-white font-bold py-4 px-12 rounded-full text-xl shadow-lg transform hover:scale-105 transition">開始探索</button>
+                    <button onclick="gameState='draw';render();"
+                        class="bg-violet-600 hover:bg-violet-700 text-white font-bold py-4 px-12 rounded-full text-xl shadow-lg transform hover:scale-105 transition">開始探索</button>
                 </div>`;
         }
 
         function renderDrawScreen() {
             const grid = tarotData.map((_, i) => `
-                <div class="card-container" onclick="handleSelect(${i})" data-index="${i}">
+                <div class="card-container" onclick="handleSelect(${i})">
                     <div class="card-inner">
                         <div class="card-back"></div>
                     </div>
@@ -176,7 +159,6 @@
                         </h1>
                         <p class="text-xl text-slate-400 mt-2">${selectedCard.en}</p>
                         <div class="level-badge bg-level-${selectedCard.level}">壓力等級：${selectedCard.level}</div>
-                        <p class="text-slate-300 mt-6 text-lg">根據您的壓力指標牌，我們建議您可以進一步考慮：</p>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
@@ -187,36 +169,28 @@
                                 </h3>
                                 <p class="text-slate-300 leading-relaxed">${selectedCard.source}</p>
                             </div>
-                            
                             <div class="result-panel p-6">
                                 <h3 class="text-xl font-bold text-white mb-3 flex items-center gap-2">
                                     <span class="text-yellow-400">★</span> 緩解建議
                                 </h3>
                                 <p class="text-slate-300 leading-relaxed mb-4">${selectedCard.solution}</p>
-                                <button onclick="mockMantra()" id="m-btn" class="bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-bold py-2 px-6 rounded-lg text-sm transition">
-                                    生成專屬療癒肯定句
-                                </button>
+                                <button onclick="mockMantra()" id="m-btn" class="bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-bold py-2 px-6 rounded-lg text-sm transition">生成專屬療癒肯定句</button>
                                 <div id="m-out" class="mt-4 p-4 bg-slate-900/50 text-yellow-200 italic hidden border border-yellow-500/20 rounded"></div>
                             </div>
                         </div>
 
                         <div class="space-y-6">
                             <div class="flex justify-center mb-4">
-                                <div class="w-48 h-80 bg-slate-700 rounded-xl border-4 border-slate-600 shadow-2xl flex flex-col items-center justify-center p-4">
-                                    <div class="w-full h-full bg-slate-800 rounded-lg border-2 border-violet-500/50 flex items-center justify-center relative overflow-hidden">
-                                         <div class="absolute inset-0 opacity-20 bg-[radial-gradient(circle,_#8b5cf6_1px,_transparent_1px)] bg-[size:10px_10px]"></div>
-                                         <span class="text-5xl">🃏</span>
+                                <div class="w-72 h-[480px] bg-slate-800 rounded-xl border-4 border-slate-700 shadow-2xl flex flex-col items-center p-3">
+                                    <div class="w-full h-full bg-slate-900 rounded-lg border border-violet-500/30 overflow-hidden flex items-center justify-center">
+                                        <img src="${selectedCard.img}" alt="${selectedCard.zh}" class="max-w-full max-h-full object-contain">
                                     </div>
-                                    <p class="mt-4 text-yellow-200 font-bold text-xl">${selectedCard.zh}</p>
+                                    <p class="mt-4 text-yellow-200 font-bold text-2xl">${selectedCard.zh}</p>
                                 </div>
                             </div>
-
                             <div class="result-panel p-6 border-violet-500/40">
-                                <h3 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
-                                    <span class="text-yellow-400">★</span> 深度個人化解析
-                                </h3>
-                                <p class="text-sm text-slate-400 mb-3">填入你目前最困擾的具體情況...</p>
-                                <textarea id="u-in" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-white mb-4 focus:border-violet-500 outline-none" rows="3"></textarea>
+                                <h3 class="text-xl font-bold text-white mb-4 flex items-center gap-2"><span class="text-yellow-400">★</span> 深度個人化解析</h3>
+                                <textarea id="u-in" class="w-full bg-slate-900/50 border border-slate-700 rounded-lg p-3 text-white mb-4 outline-none focus:border-violet-500" rows="3" placeholder="填入你目前最困擾的情況..."></textarea>
                                 <button onclick="mockAnalysis()" id="a-btn" class="w-full bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-bold py-3 rounded-lg transition shadow-lg">啟動 AI 教練分析</button>
                                 <div id="a-out" class="mt-6 p-4 bg-slate-900/80 rounded border border-violet-500/20 hidden">
                                     <div id="a-content" class="text-slate-300 text-sm space-y-3"></div>
@@ -227,29 +201,26 @@
 
                     <div class="mt-12 text-center pb-10 bg-slate-800/50 p-8 rounded-3xl border border-yellow-500/30">
                         <h3 class="text-2xl font-bold text-yellow-200 mb-4">🎁 下一步行動</h3>
-                        <p class="text-slate-300 mb-6 text-lg">根據牌卡建議，您目前適合：<span class="text-yellow-100 font-bold">${selectedCard.healing_hint}</span></p>
-                        <a href="https://www.vivispa.com.tw/tw/spa/58" target="_blank" class="w-full max-w-xl inline-block bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-black py-4 px-10 rounded-xl shadow-2xl transition transform hover:scale-105 text-xl">探索VIVISPA推薦~解除壓力迷霧方案</a>
+                        <p class="text-slate-300 mb-6 text-lg">建議：<span class="text-yellow-100 font-bold">${selectedCard.healing_hint}</span></p>
+                        <a href="https://www.vivispa.com.tw/tw/spa/58" target="_blank" class="w-full max-w-xl inline-block bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-black py-4 px-10 rounded-xl shadow-2xl transition transform hover:scale-105 text-xl">探索解除壓力迷霧方案</a>
                         <button onclick="gameState='home';render();" class="block mx-auto mt-8 text-slate-500 hover:text-slate-300 text-sm underline">重新開始測驗</button>
                     </div>
                 </div>`;
         }
 
+        // 互動邏輯功能 [cite: 64-71]
         async function mockMantra() {
             const btn = document.getElementById('m-btn');
             const out = document.getElementById('m-out');
             if(btn.disabled) return;
             btn.disabled = true;
             btn.innerText = "感應能量中...";
-            
             await new Promise(r => setTimeout(r, 800));
-            
             const mantras = [
                 `我願意接納「${selectedCard.keyword}」帶來的課題，並相信我擁有轉化的智慧。`,
                 `每一口呼吸都在釋放內心的焦慮。我現在是安全的，也是平靜的。`,
-                `我不必獨自扛起所有，我允許自己接受宇宙的幫助與引導。`,
-                `壓力只是雲煙，我內在的星星永遠閃耀著光芒。`
+                `我不必獨自扛起所有，我允許自己接受幫助。`
             ];
-            
             out.innerText = `「${mantras[Math.floor(Math.random() * mantras.length)]}」`;
             out.classList.remove('hidden');
             btn.innerText = "肯定句已生成";
@@ -258,25 +229,20 @@
         async function mockAnalysis() {
             const input = document.getElementById('u-in').value.trim();
             if(!input) { alert("請描述您的具體困擾"); return; }
-            
             const btn = document.getElementById('a-btn');
             const out = document.getElementById('a-out');
             const content = document.getElementById('a-content');
-            
             if(btn.disabled) return;
             btn.disabled = true;
             btn.innerText = "AI 教練分析中...";
-            
             await new Promise(r => setTimeout(r, 1500));
-            
             content.innerHTML = `
                 <p class="text-violet-300 font-bold">【教練觀察】</p>
-                <p>針對您的困擾「${input.slice(0, 15)}...」，這張「${selectedCard.zh}」暗示目前的阻礙核心在於「${selectedCard.keyword}」。這並非死路，而是提醒您重新審視分配能量的方式。</p>
+                <p>針對您的困擾，這張「${selectedCard.zh}」暗示目前的阻礙核心在於「${selectedCard.keyword}」。</p>
                 <p class="text-violet-300 font-bold mt-4">【具體行動建議】</p>
                 <ul class="list-disc list-inside space-y-1">
                     <li>試著實踐「${selectedCard.solution.split('。')[0]}」。</li>
                     <li>在接下來的 48 小時內，為自己爭取一段完全靜止的空白時間。</li>
-                    <li>尋找一個能與您分擔「${selectedCard.keyword}」壓力的夥伴。</li>
                 </ul>
             `;
             out.classList.remove('hidden');
