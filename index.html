@@ -19,13 +19,13 @@
             color: #e2e8f0;
             min-height: 100vh;
             display: flex;
+            flex-direction: column;
             justify-content: center;
             align-items: center;
             padding: 1rem;
             background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
         }
 
-        /* 牌背與基礎容器設定 [cite: 6-14] */
         .card-container {
             perspective: 1000px;
             cursor: pointer;
@@ -60,7 +60,6 @@
             background-size: 20px 20px;
         }
 
-        /* 結果面板樣式 [cite: 16, 17] */
         .result-panel {
             background: rgba(30, 41, 59, 0.7);
             border: 1px solid rgba(253, 224, 71, 0.3);
@@ -68,7 +67,6 @@
             position: relative;
         }
 
-        /* 壓力等級標籤 [cite: 18-25] */
         .level-badge {
             padding: 2px 12px;
             border-radius: 999px;
@@ -95,18 +93,23 @@
 <body>
     <div id="app" class="w-full max-w-5xl p-4"></div>
 
+    <footer class="mt-12 mb-6 text-slate-500 text-xs md:text-sm tracking-wide opacity-70 text-center leading-relaxed">
+        <div class="max-w-4xl mx-auto px-4">
+            © 2026 海欣國際有限公司 &nbsp;|&nbsp; VIVISPA 24H客服專線： 0800-668-669 &nbsp;|&nbsp; 地址：新北市汐止區新台五路一段93號29樓之1
+        </div>
+    </footer>
+
     <script>
-        // 塔羅牌資料集 [cite: 29-32]
         const tarotData = [
             { zh: '高塔', en: 'The Tower', level: '嚴重', keyword: '崩潰、劇變', img: '高塔.jpg', source: '突發事件、外部衝擊，或舊有結構的崩塌。源於強烈的失控感和劇變。', solution: '接受劇變是重生的開始。專注於你能控制的小事，建立新的基礎。不要抗拒，順勢而為。', healing_hint: '深層能量重組，透過專業引導釋放壓抑' },
             { zh: '惡魔', en: 'The Devil', level: '嚴重', keyword: '執念、被困', img: '惡魔.jpg', source: '慾望、物質、癮頭，或被「困住」的關係或工作。來源於外部誘惑或內心執念。', solution: '看清你為自己戴上的鎖鏈。確認你真正的自由意志，對抗上癮行為，必要時尋求專業協助。', healing_hint: '心靈自由冥想，斷開負面連結的排毒SPA' },
             { zh: '權杖十', en: 'Ten of Wands', level: '嚴重', keyword: '負擔耗竭', img: '權杖十.jpg', source: '過度承諾、承擔過多不必要的責任。來源於責任感過重和缺乏授權。', solution: '學習放下一些不必要的責任，授權給他人。重新規劃優先順序，你不需要一個人扛起所有。', healing_hint: '全身舒壓釋放，卸下肩頸承載的過重壓力' },
             { zh: '寶劍三', en: 'Three of Swords', level: '嚴重', keyword: '心碎、痛苦', img: '寶劍三.jpg', source: '心碎、情感痛苦、關係上的背叛或被拒絕。來源於人際關係或情感創傷。', solution: '允許自己感受痛苦，但不要沉溺其中。專注於自我療癒和時間帶來的復原，勇敢面對真相。', healing_hint: '心輪深度修復，用溫柔香氛撫平情感創傷' },
             { zh: '寶劍五', en: 'Five of Swords', level: '中等', keyword: '衝突、內疚', img: '寶劍五.jpg', source: '衝突、爭吵後的失落感，或為勝利付出過高代價。來源於人際衝突或內疚。', solution: '勝利不值得以關係為代價。主動修復受損的聯繫，放下競爭心態。學會放手，避免進一步的傷害。', healing_hint: '和諧能量淨化，平息混亂情緒並找回平靜' },
-            { zh: '聖杯五', en: 'Five of Cups', level: '中等', keyword: '悲傷、後悔', img: '聖杯五.jpg', source: '過去的失落、悲傷、或後悔。壓力源於對已逝事物的執著，忽視了現有的美好。', solution: '轉過身去，看看剩下的兩個聖杯（資源）。從過去中吸取教訓，將注意力轉向眼前的機會 and 支持。', healing_hint: '煥新感官，讓心境從失落轉向喜悅' },
+            { zh: '聖杯五', en: 'Five of Cups', level: '中等', keyword: '悲傷、後悔', img: '聖杯五.jpg', source: '過去的失落、悲傷、或後悔。壓力源於對已逝事物的執著，忽視了現有的美好。', solution: '轉過身去，看看剩下的兩個聖杯（資源）。從過去中吸取教訓，將注意力轉向眼前的機會 and 支持。', healing_hint: '煥新感官護理，讓心境從失落轉向喜悅' },
             { zh: '寶劍八', en: 'Eight of Swords', level: '中等', keyword: '自我限制', img: '寶劍八.jpg', source: '內在的批判、恐懼、感到被困住或無助。壓力源於內心的思維框架。', solution: '壓力其實在你心中。試著解開眼罩（面對真相），向外界尋求幫助，並意識到你隨時可以離開這個「困境」。', healing_hint: '輕盈自由療程，打破僵化思維讓身心舒展' },
             { zh: '隱士', en: 'The Hermit', level: '輕微', keyword: '內省、孤立', img: '隱士.jpg', source: '過度內省、社交隔離、工作狂傾向或缺乏連結。來源於自願或非自願的抽離。', solution: '內省是好事，但需要設定期限。在獨處中獲得清晰後，重新連結社群和親友。平衡內在與外部世界。', healing_hint: '靜謐深度休憩，在安靜中與內在真我對話' },
-            { zh: '星星', en: 'The Star', level: '輕微', keyword: '希望、平靜', img: '星星.jpg', source: '你的壓力雖存在，但你擁有強大的希望和內在的平靜。輕微壓力可能來自對未來的遠大理想。', solution: '請繼續相信直覺，專注於自我療癒。保持樂觀與信念，放鬆地讓一切自然發生，無需過度用力。', healing_hint: '璀璨星辰，提升身心頻率並綻放自信' },
+            { zh: '星星', en: 'The Star', level: '輕微', keyword: '希望、平靜', img: '星星.jpg', source: '你的壓力雖存在，但你擁有強大的希望和內在的平靜。輕微壓力可能來自對未來的遠大理想。', solution: '請繼續相信直覺，專注於自我療癒。保持樂觀與信念，放鬆地讓一切自然發生，無需過度用力。', healing_hint: '璀璨星辰護理，提升身心頻率並綻放自信' },
             { zh: '權杖四', en: 'Four of Wands', level: '輕微', keyword: '穩定、慶祝', img: '權杖四.jpg', source: '慶祝成功、穩固基礎。壓力源於維持現狀的努力或過度追求完美。', solution: '享受當下的穩定和成果。在繼續前進之前，給自己放個假，與愛的人分享喜悅和成就。', healing_hint: '圓滿慶典時光，犒賞努力後的自己徹底放鬆' },
             { zh: '金幣八', en: 'Eight of Pentacles', level: '輕微', keyword: '專注工作', img: '金幣八.jpg', source: '專注於工作、學徒精神、對細節的專注。壓力源於對卓越的追求或日常工作負擔。', solution: '你的壓力源於對技藝的執著。確保你為這份努力設定了健康界線，不要犧牲休息時間。專注於過程而非結果。', healing_hint: '肌膚潤澤修復，專注於細膩的手感與感官享受' },
             { zh: '聖杯二', en: 'Two of Cups', level: '輕微', keyword: '關係、互助', img: '聖杯二.jpg', source: '和諧的關係、夥伴關係、互助。壓力源於維護關係的和諧或潛在的依賴。', solution: '你的支持系統很強大。利用這個機會與夥伴進行真誠的溝通，共同分擔責任。慶祝連結的力量。', healing_hint: '雙重和諧療癒，與夥伴共享放鬆平衡時光' }
@@ -208,7 +211,6 @@
                 </div>`;
         }
 
-        // 互動邏輯功能 [cite: 64-71]
         async function mockMantra() {
             const btn = document.getElementById('m-btn');
             const out = document.getElementById('m-out');
@@ -216,11 +218,7 @@
             btn.disabled = true;
             btn.innerText = "感應能量中...";
             await new Promise(r => setTimeout(r, 800));
-            const mantras = [
-                `我願意接納「${selectedCard.keyword}」帶來的課題，並相信我擁有轉化的智慧。`,
-                `每一口呼吸都在釋放內心的焦慮。我現在是安全的，也是平靜的。`,
-                `我不必獨自扛起所有，我允許自己接受幫助。`
-            ];
+            const mantras = [`我願意接納「${selectedCard.keyword}」帶來的課題，並相信我擁有轉化的智慧。`, `壓力只是雲煙，我內在的星星永遠閃耀著光芒。` ];
             out.innerText = `「${mantras[Math.floor(Math.random() * mantras.length)]}」`;
             out.classList.remove('hidden');
             btn.innerText = "肯定句已生成";
@@ -236,15 +234,7 @@
             btn.disabled = true;
             btn.innerText = "AI 教練分析中...";
             await new Promise(r => setTimeout(r, 1500));
-            content.innerHTML = `
-                <p class="text-violet-300 font-bold">【教練觀察】</p>
-                <p>針對您的困擾，這張「${selectedCard.zh}」暗示目前的阻礙核心在於「${selectedCard.keyword}」。</p>
-                <p class="text-violet-300 font-bold mt-4">【具體行動建議】</p>
-                <ul class="list-disc list-inside space-y-1">
-                    <li>試著實踐「${selectedCard.solution.split('。')[0]}」。</li>
-                    <li>在接下來的 48 小時內，為自己爭取一段完全靜止的空白時間。</li>
-                </ul>
-            `;
+            content.innerHTML = `<p class="text-violet-300 font-bold">【教練觀察】</p><p>這張牌暗示目前的阻礙核心在於「${selectedCard.keyword}」。建議實踐「${selectedCard.solution.split('。')[0]}」。</p>`;
             out.classList.remove('hidden');
             btn.innerText = "分析完成";
         }
